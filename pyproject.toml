@@ -1,0 +1,21 @@
+[project]
+name = "sky-windows-remote-executor"
+version = "0.1.0"
+description = "A Windows-hosted FastAPI and MCP remote executor with Web UI, task logs, file transfer, and desktop/system helpers."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "skycaier" }]
+dependencies = [
+  "fastapi>=0.111",
+  "pydantic>=2",
+  "python-multipart>=0.0.9",
+  "uvicorn[standard]>=0.30",
+]
+
+[project.urls]
+Homepage = "https://github.com/skycaier/sky-windows-remote-executor"
+Issues = "https://github.com/skycaier/sky-windows-remote-executor/issues"
+
+[tool.setuptools]
+py-modules = ["windows_remote_executor"]

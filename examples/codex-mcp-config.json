@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "sky-windows-remote-executor": {
+      "url": "http://localhost:8765/mcp"
+    }
+  }
+}

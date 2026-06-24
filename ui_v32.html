@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sky Windows Remote Executor v3.6 MCP</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{overflow-x:hidden;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0f1419;color:#e6e8eb;min-height:100vh;font-size:13px}
+.header{background:#1a1f2e;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2a3040}
+.header h1{font-size:20px;font-weight:600}
+.header h1 span{color:#58a6ff}
+.header-actions{display:flex;gap:10px;align-items:center}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+.status-dot.ok{background:#3fb950}
+.status-dot.err{background:#f85149}
+.container{max-width:100%;margin:0 auto;padding:20px;display:grid;grid-template-columns:2fr 3fr;gap:20px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;overflow:hidden}
+.card-header{background:#1c2128;padding:10px 14px;font-weight:600;font-size:14px;border-bottom:1px solid #30363d;display:flex;justify-content:space-between;align-items:center}
+.card-body{padding:12px}
+.btn{padding:8px 16px;border:1px solid #30363d;border-radius:6px;background:#21262d;color:#e6e8eb;cursor:pointer;font-size:13px;transition:all .15s}
+.btn:hover{background:#30363d;border-color:#8b949e}
+.btn-primary{background:#238636;border-color:#2ea043}
+.btn-primary:hover{background:#2ea043}
+.btn-danger{background:#b62324;border-color:#da3633}
+.btn-danger:hover{background:#da3633}
+.btn-warning{background:#9e6a03;border-color:#d29922}
+.btn-warning:hover{background:#d29922}
+.btn-sm{padding:4px 10px;font-size:12px}
+input[type=text],input[type=number]{background:#0d1117;border:1px solid #30363d;border-radius:6px;color:#e6e8eb;padding:8px 12px;font-size:13px;width:100%}
+input[type=text]:focus,input[type=number]:focus{outline:none;border-color:#58a6ff}
+.toggle{position:relative;width:44px;height:24px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle .slider{position:absolute;top:0;left:0;right:0;bottom:0;background:#30363d;border-radius:12px;transition:.3s}
+.toggle .slider:before{content:"";position:absolute;width:18px;height:18px;left:3px;bottom:3px;background:#e6e8eb;border-radius:50%;transition:.3s}
+.toggle input:checked+.slider{background:#238636}
+.toggle input:checked+.slider:before{transform:translateX(20px)}
+.task-table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.task-table th{text-align:left;padding:8px 12px;color:#8b949e;font-weight:500;border-bottom:1px solid #21262d}
+.task-table td{padding:8px 12px;border-bottom:1px solid #21262d}
+.task-table tr:hover{background:#1c2128}
+.badge{padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600}
+.badge-running{background:#0d419d33;color:#58a6ff}
+.badge-finished{background:#23863633;color:#3fb950}
+.badge-error{background:#b6232433;color:#f85149}
+.badge-stopped{background:#9e6a0333;color:#d29922}
+.badge-starting{background:#8b949e33;color:#8b949e}
+.log-area{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:12px;font-family:'Cascadia Code','Fira Code',monospace;font-size:12px;line-height:1.6;height:600px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.log-area .line{display:block}
+.log-area .line:hover{background:#161b22}
+.form-row{display:flex;gap:10px;margin-bottom:10px;align-items:center}
+.form-row label{min-width:80px;font-size:13px;color:#8b949e}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.stat-box{background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:12px;text-align:center}
+.stat-val{font-size:24px;font-weight:700}
+.stat-label{font-size:11px;color:#8b949e;margin-top:4px}
+.toast{position:fixed;top:20px;right:20px;padding:12px 20px;border-radius:8px;font-size:13px;z-index:999;animation:slideIn .3s}
+.toast-ok{background:#238636}
+.toast-err{background:#b62324}
+@keyframes slideIn{from{transform:translateX(100px);opacity:0}to{transform:translateX(0);opacity:1}}
+.full-width{grid-column:1/-1}
+.ws-status{font-size:12px;display:flex;align-items:center;gap:6px}
+.audit-side{grid-row:span 3;max-height:calc(100vh - 160px);display:flex;flex-direction:column}
+.audit-side .card{height:100%;display:flex;flex-direction:column}
+.audit-side .card-body{flex:1;overflow-x:hidden;overflow-y:auto;padding:0;min-height:300px;max-height:480px}
+.config-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.config-row label{min-width:70px;font-size:12px;color:#8b949e;white-space:nowrap}
+.config-row input{flex:1}
+.dir-picker-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:1000;display:flex;align-items:center;justify-content:center}
+.dir-picker{background:#161b22;border:1px solid #30363d;border-radius:8px;width:500px;max-height:70vh;display:flex;flex-direction:column}
+.dir-picker-header{padding:12px 16px;border-bottom:1px solid #30363d;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.dir-picker-path{padding:8px 16px;background:#0d1117;font-family:monospace;font-size:12px;color:#58a6ff;border-bottom:1px solid #30363d;word-break:break-all}
+.dir-picker-list{flex:1;overflow-y:auto;padding:4px 0}
+.dir-picker-item{padding:6px 16px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:8px}
+.dir-picker-item:hover{background:#1c2128}
+.dir-picker-footer{padding:12px 16px;border-top:1px solid #30363d;display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>&#9889; <span>Sky Windows Remote Executor</span> v3.6 MCP</h1>
+  <div class="header-actions">
+    <div class="ws-status"><span class="status-dot" id="wsDot"></span><span id="wsLabel">连接中...</span></div>
+    <button class="btn btn-warning btn-sm" onclick="restartService()">&#128260; 重启服务</button>
+    <button class="btn btn-danger btn-sm" onclick="stopService()">&#9209; 停止服务</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- 统计 -->
+  <div class="card full-width">
+    <div class="card-body">
+      <div class="stats" id="stats">
+        <div class="stat-box"><div class="stat-val" id="sTotal">0</div><div class="stat-label">总任务</div></div>
+        <div class="stat-box"><div class="stat-val" id="sRunning" style="color:#58a6ff">0</div><div class="stat-label">运行中</div></div>
+        <div class="stat-box"><div class="stat-val" id="sFinished" style="color:#3fb950">0</div><div class="stat-label">已完成</div></div>
+        <div class="stat-box"><div class="stat-val" id="sError" style="color:#f85149">0</div><div class="stat-label">出错</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 左侧：服务管理 + 日志配置 -->
+  <div class="card">
+    <div class="card-header"><span>&#9881;&#65039; 服务管理</span></div>
+    <div class="card-body">
+      <div class="form-row">
+        <label>开机自启</label>
+        <label class="toggle"><input type="checkbox" id="autoStartToggle" onchange="toggleAutoStart()"><span class="slider"></span></label>
+        <span id="autoStartLabel" style="font-size:13px;color:#8b949e">检查中...</span>
+      </div>
+      <div class="form-row">
+        <label>服务 PID</label>
+        <span id="servicePid" style="font-size:13px">-</span>
+      </div>
+      <div style="margin-top:12px">
+        <button class="btn btn-sm" onclick="refreshTasks()">&#128203; 刷新任务</button>
+        <button class="btn btn-sm" onclick="clearFinished()">&#128465; 清除已完成</button>
+      </div>
+      <!-- 日志配置 -->
+      <div style="margin-top:16px;padding-top:12px;border-top:1px solid #30363d">
+        <div style="font-size:13px;font-weight:600;margin-bottom:10px;color:#58a6ff">&#128193; 日志配置</div>
+        <div class="config-row">
+          <label>日志目录</label>
+          <input type="text" id="cfgLogDir" placeholder="%ProgramData%\SkyWindowsRemoteExecutor\logs">
+          <button class="btn btn-sm" onclick="saveLogDir()">保存</button> <button class="btn btn-sm" onclick="openDirPicker()">浏览...</button>
+        </div>
+        <div class="config-row">
+          <label>保留天数</label>
+          <input type="number" id="cfgRetention" min="0" placeholder="7" style="width:80px;flex:none">
+          <button class="btn btn-sm" onclick="saveRetention()">保存</button>
+          <button class="btn btn-sm" onclick="triggerCleanup()">&#129529; 立即清理</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：操作审计日志（4K优化，铺满右侧高度） -->
+  <div class="audit-side">
+    <div class="card">
+      <div class="card-header">
+        <span>&#128203; 操作日志</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-sm" onclick="loadAudit()">刷新</button>
+          <span id="auditCount" style="color:#8b949e;font-size:12px">0 条</span>
+        </div>
+      </div>
+      <div class="card-body" id="auditScrollArea" style="overflow-x:hidden">
+        <table class="task-table">
+          <thead><tr><th style="width:120px">时间</th><th style="width:100px">操作</th><th style="max-width:200px">详情</th><th style="width:150px">用户</th><th style="width:120px">IP</th><th style="width:80px">来源</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+        <div id="noAudit" style="padding:30px;text-align:center;color:#8b949e">暂无操作记录</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 快速执行 -->
+  <div class="card">
+    <div class="card-header"><span>&#128640; 快速执行</span></div>
+    <div class="card-body">
+      <div class="form-row">
+        <label>脚本路径</label>
+        <input type="text" id="scriptPath" placeholder="C:\Projects\...\script.py" style="flex:1">
+      </div>
+      <div class="form-row">
+        <label>参数</label>
+        <input type="text" id="scriptArgs" placeholder="可选，空格分隔" style="flex:1">
+      </div>
+      <div style="margin-top:10px;display:flex;gap:10px">
+        <button class="btn btn-primary" onclick="runScript()">&#9654; 运行</button>
+        <div class="form-row" style="margin:0;flex:1">
+          <input type="text" id="psCommand" placeholder="PowerShell 命令...">
+          <button class="btn" onclick="runPS()">PS &#9654;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 占位：让audit-side的grid-row:span 3对齐 -->
+  <div></div>
+
+  <!-- 任务列表 + 实时日志（左右布局 3:2） -->
+  <div style="display:grid; grid-template-columns: 3fr 2fr; gap:20px; grid-column: 1/-1;">
+    <div class="card">
+      <div class="card-header">
+        <span>&#128203; 任务列表</span>
+        <span id="taskCount" style="color:#8b949e;font-weight:400">0 个任务</span>
+      </div>
+      <div class="card-body" style="padding:0;height:600px;overflow-y:auto">
+        <table class="task-table">
+          <thead><tr><th style="width:75px">ID</th><th style="width:130px">用户</th><th style="max-width:180px">脚本</th><th style="width:65px">状态</th><th style="width:55px">PID</th><th style="width:75px">开始</th><th style="width:55px">耗时</th><th style="width:120px">操作</th></tr></thead>
+          <tbody id="taskBody"></tbody>
+        </table>
+        <div id="noTasks" style="padding:40px;text-align:center;color:#8b949e">暂无任务</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span>&#128220; 实时日志 <span id="logTaskLabel" style="color:#8b949e;font-weight:400">全局</span></span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="logSelector" onchange="switchLogTarget()" style="background:#0d1117;border:1px solid #30363d;color:#e6e8eb;border-radius:4px;padding:4px 8px;font-size:12px">
+            <option value="__global__">全局（所有任务）</option>
+          </select>
+          <button class="btn btn-sm" onclick="clearLog()">清屏</button>
+          <label style="font-size:12px;color:#8b949e;display:flex;align-items:center;gap:4px">
+            <input type="checkbox" id="autoScroll" checked> 自动滚动
+          </label>
+        </div>
+      </div>
+      <div class="card-body" style="padding:0">
+        <div class="log-area" id="logArea"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Directory Picker Modal -->
+<div id="dirPickerOverlay" class="dir-picker-overlay" style="display:none" onclick="if(event.target===this)closeDirPicker()">
+  <div class="dir-picker">
+    <div class="dir-picker-header"><span>选择文件夹</span><button class="btn btn-sm" onclick="closeDirPicker()">✕</button></div>
+    <div class="dir-picker-path" id="dirPickerPath">D:\</div>
+    <div class="dir-picker-list" id="dirPickerList"></div>
+    <div class="dir-picker-footer">
+      <button class="btn btn-sm" onclick="dirPickerUp()">&#11014; 上级</button>
+      <button class="btn btn-sm" onclick="dirPickerNewFolder()">+ 新建</button>
+      <button class="btn btn-primary btn-sm" onclick="dirPickerSelect()">选择此文件夹</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.body.style.zoom = '90%';
+const API = '';
+let ws = null, wsReconnectTimer = null, logTarget = '__global__', taskLogs = {};
+
+// ==================== WebSocket ====================
+function connectWS() {
+  const p = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(p + '//' + location.host + '/ws/all');
+  ws.onopen = () => {
+    document.getElementById('wsDot').className = 'status-dot ok';
+    document.getElementById('wsLabel').textContent = '已连接';
+    if (wsReconnectTimer) { clearInterval(wsReconnectTimer); wsReconnectTimer = null; }
+    ws._pingInterval = setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 30000);
+  };
+  ws.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.type === 'pong') return;
+      if (m.type === 'task_update') handleTaskUpdate(m);
+      if (m.type === 'log_line') handleLogLine(m);
+      if (m.type === 'tasks_cleared') refreshTasks();
+    } catch {}
+  };
+  ws.onclose = () => {
+    document.getElementById('wsDot').className = 'status-dot err';
+    document.getElementById('wsLabel').textContent = '已断开，重连中...';
+    if (ws._pingInterval) clearInterval(ws._pingInterval);
+    if (!wsReconnectTimer) wsReconnectTimer = setInterval(connectWS, 3000);
+  };
+  ws.onerror = () => {};
+}
+
+function handleTaskUpdate(m) {
+  if (m.data && m.task_id) {
+    knownTasks[m.task_id] = m.data;
+  }
+  if (!taskLogs[m.task_id]) taskLogs[m.task_id] = [];
+  updateTaskTable(); updateStats(); updateLogSelector();
+}
+
+function handleLogLine(m) {
+  const {task_id: t, line: l} = m;
+  if (!taskLogs[t]) taskLogs[t] = [];
+  taskLogs[t].push({time: m.time, line: l});
+  if (taskLogs[t].length > 5000) taskLogs[t] = taskLogs[t].slice(-3000);
+  if (logTarget === '__global__' || logTarget === t) appendLogLine(t, l);
+}
+
+function appendLogLine(tid, line) {
+  const area = document.getElementById('logArea');
+  const autoScroll = document.getElementById('autoScroll').checked;
+  const wasAtBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 50;
+
+  const div = document.createElement('div');
+  div.className = 'line';
+  const prefix = logTarget === '__global__' ? '<span style="color:#58a6ff">[' + tid + ']</span> ' : '';
+  let html = prefix + esc(line);
+  if (/error|traceback|exception/i.test(line)) html = '<span style="color:#f85149">' + html + '</span>';
+  else if (/warning|warn/i.test(line)) html = '<span style="color:#d29922">' + html + '</span>';
+  else if (/done|success|finished|complete/i.test(line)) html = '<span style="color:#3fb950">' + html + '</span>';
+  div.innerHTML = html;
+
+  // Append: newest at bottom, oldest at top (cmd/PowerShell convention)
+  area.appendChild(div);
+
+  // Trim excess lines from the top (oldest)
+  while (area.children.length > 3000) area.removeChild(area.firstChild);
+
+  // Auto-scroll to bottom if user is near bottom
+  if (wasAtBottom || autoScroll) {
+    area.scrollTop = area.scrollHeight;
+  }
+}
+
+// ==================== Task Management ====================
+let knownTasks = {};
+
+async function refreshTasks() {
+  try {
+    const r = await fetch(API + '/tasks');
+    knownTasks = await r.json();
+    for (const [tid] of Object.entries(knownTasks)) if (!taskLogs[tid]) taskLogs[tid] = [];
+    updateTaskTable(); updateStats(); updateLogSelector();
+    for (const [tid, t] of Object.entries(knownTasks)) if (t.status === 'running') loadTaskLog(tid);
+  } catch (e) { toast('刷新失败: ' + e.message, true); }
+}
+
+async function loadTaskLog(tid) {
+  try {
+    const r = await fetch(API + '/log/' + tid + '?max_lines=100');
+    const d = await r.json();
+    if (d.log) {
+      const ls = d.log.split('\n').filter(l => l);
+      taskLogs[tid] = ls.map(l => ({time: '', line: l}));
+      if (logTarget === tid) {
+        const area = document.getElementById('logArea');
+        area.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        // Chronological: oldest at top, newest at bottom (cmd/PowerShell convention)
+        for (let i = 0; i < ls.length; i++) {
+          const div = document.createElement('div');
+          div.className = 'line';
+          let html = esc(ls[i]);
+          if (/error|traceback|exception/i.test(html)) html = '<span style="color:#f85149">' + html + '</span>';
+          else if (/warning|warn/i.test(html)) html = '<span style="color:#d29922">' + html + '</span>';
+          else if (/done|success|finished|complete/i.test(html)) html = '<span style="color:#3fb950">' + html + '</span>';
+          div.innerHTML = html;
+          frag.appendChild(div);
+        }
+        area.appendChild(frag);
+        area.scrollTop = area.scrollHeight;
+      }
+    }
+  } catch {}
+}
+function updateTaskTable() {
+  const body = document.getElementById('taskBody');
+  let entries = Object.entries(knownTasks).sort((a, c) => (c[1].start_time || '').localeCompare(a[1].start_time || ''));
+
+  const MAX_TOTAL = 500;
+  // 仅 running 任务优先置顶，其他任务（finished, stopped, error, timeout 等）按时间顺序排列
+  // 修改原因：原逻辑将 stopped/timeout 也优先，导致积累多时列表顶部全是历史任务。现在只优先 running，其余严格时间倒序，符合“running优先 + 时间顺序”需求
+  const runningTasks = entries.filter(([id, t]) => t.status === 'running');
+  const otherTasks = entries.filter(([id, t]) => t.status !== 'running');
+
+  entries = [...runningTasks, ...otherTasks];
+
+  if (entries.length > MAX_TOTAL) {
+    entries = entries.slice(0, MAX_TOTAL);
+  }
+
+  body.innerHTML = entries.map(([tid, t]) => {
+    const dur = t.end_time && t.start_time ? ((new Date(t.end_time) - new Date(t.start_time)) / 1000).toFixed(1) + 's' : t.status === 'running' ? '...' : '-';
+    const bc = 'badge badge-' + (t.status || 'starting');
+    const sc = t.script ? t.script.split(/[\/\\]/).pop() : tid;
+    const ac = t.status === 'running'
+      ? '<span style="white-space:nowrap"><button class="btn btn-danger btn-sm" onclick="stopTask(\'' + tid + '\')">停止</button> <button class="btn btn-sm" onclick="viewLog(\'' + tid + '\')">日志</button></span>'
+      : '<span style="white-space:nowrap"><button class="btn btn-sm" onclick="viewLog(\'' + tid + '\')">日志</button></span>';
+    return '<tr><td><code>' + tid + '</code></td><td style="color:#58a6ff;font-size:12px;min-width:100px">' + esc(t.client_id || '-') + '</td><td title="' + esc(t.script || '') + '">' + esc(sc) + '</td><td><span class="' + bc + '">' + t.status + '</span></td><td>' + (t.pid || '-') + '</td><td>' + (t.start_time || '').slice(11, 19) + '</td><td>' + dur + '</td><td>' + ac + '</td></tr>';
+  }).join('');
+  document.getElementById('noTasks').style.display = entries.length ? 'none' : 'block';
+  document.getElementById('taskCount').textContent = entries.length + ' 个任务';
+  // 新任务自动滚到顶部
+  const listBody = document.getElementById('taskBody').parentElement.parentElement;
+  if (listBody.scrollTop < 50 || entries.length <= 10) {
+    requestAnimationFrame(() => { listBody.scrollTop = 0; });
+  }
+}
+
+function updateStats() {
+  const all = Object.values(knownTasks);
+  document.getElementById('sTotal').textContent = all.length;
+  document.getElementById('sRunning').textContent = all.filter(t => t.status === 'running').length;
+  document.getElementById('sFinished').textContent = all.filter(t => t.status === 'finished').length;
+  document.getElementById('sError').textContent = all.filter(t => ['error', 'timeout'].includes(t.status)).length;
+}
+
+function updateLogSelector() {
+  const sel = document.getElementById('logSelector'), cv = sel.value;
+  const opts = ['<option value="__global__">全局（所有任务）</option>'];
+  for (const [tid, t] of Object.entries(knownTasks)) {
+    const sc = t.script ? t.script.split(/[\/\\]/).pop() : tid;
+    opts.push('<option value="' + tid + '">' + tid + ' - ' + esc(sc) + ' (' + t.status + ')</option>');
+  }
+  sel.innerHTML = opts.join('');
+  sel.value = cv;
+}
+
+function switchLogTarget() {
+  logTarget = document.getElementById('logSelector').value;
+  const label = document.getElementById('logTaskLabel');
+  const area = document.getElementById('logArea');
+  area.innerHTML = '';
+
+  if (logTarget === '__global__') {
+    label.textContent = '全局';
+    const allLines = [];
+    for (const [tid, lines] of Object.entries(taskLogs)) {
+      for (const l of lines) allLines.push({tid, line: l.line || l});
+    }
+    const frag = document.createDocumentFragment();
+    // Chronological: oldest at top, newest at bottom
+    for (let i = 0; i < allLines.length; i++) {
+      const {tid, line} = allLines[i];
+      const div = document.createElement('div');
+      div.className = 'line';
+      const prefix = '<span style="color:#58a6ff">[' + tid + ']</span> ';
+      let html = prefix + esc(line);
+      if (/error|traceback|exception/i.test(line)) html = '<span style="color:#f85149">' + html + '</span>';
+      else if (/warning|warn/i.test(line)) html = '<span style="color:#d29922">' + html + '</span>';
+      else if (/done|success|finished|complete/i.test(line)) html = '<span style="color:#3fb950">' + html + '</span>';
+      div.innerHTML = html;
+      frag.appendChild(div);
+    }
+    area.appendChild(frag);
+  } else {
+    label.textContent = logTarget;
+    const lines = taskLogs[logTarget] || [];
+    const frag = document.createDocumentFragment();
+    // Chronological: oldest at top, newest at bottom
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      const div = document.createElement('div');
+      div.className = 'line';
+      let html = esc(l.line || l);
+      if (/error|traceback|exception/i.test(html)) html = '<span style="color:#f85149">' + html + '</span>';
+      else if (/warning|warn/i.test(html)) html = '<span style="color:#d29922">' + html + '</span>';
+      else if (/done|success|finished|complete/i.test(html)) html = '<span style="color:#3fb950">' + html + '</span>';
+      div.innerHTML = html;
+      frag.appendChild(div);
+    }
+    area.appendChild(frag);
+  }
+  area.scrollTop = area.scrollHeight;
+}
+
+function clearLog() { document.getElementById('logArea').innerHTML = ''; }
+
+async function clearFinished() {
+  try {
+    const r = await fetch(API + '/tasks/clear-finished', {method: 'POST'});
+    const d = await r.json();
+    await refreshTasks();
+    toast('已清除 ' + d.removed.length + ' 个已完成任务');
+  } catch (e) { toast('清除失败: ' + e.message, true); }
+}
+
+async function viewLog(tid) {
+  await loadTaskLog(tid);   // 确保无论任务是否还在运行，都先拉取最新日志数据
+  document.getElementById('logSelector').value = tid;
+  switchLogTarget();
+}
+
+// ==================== Operations ====================
+async function runScript() {
+  const path = document.getElementById('scriptPath').value.trim();
+  if (!path) { toast('请输入脚本路径', true); return; }
+  const args = document.getElementById('scriptArgs').value.trim().split(/\s+/).filter(Boolean);
+  try {
+    const r = await fetch(API + '/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({script_path: path, args})});
+    const d = await r.json();
+    if (r.ok) { toast('任务 ' + d.task_id + ' 已启动'); refreshTasks(); viewLog(d.task_id); }
+    else toast(d.detail, true);
+  } catch (e) { toast('运行失败: ' + e.message, true); }
+}
+
+async function runPS() {
+  const cmd = document.getElementById('psCommand').value.trim();
+  if (!cmd) { toast('请输入命令', true); return; }
+  try {
+    const r = await fetch(API + '/powershell', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({command: cmd})});
+    const d = await r.json();
+    if (r.ok) { toast('PS任务 ' + d.task_id + ' 已启动'); refreshTasks(); viewLog(d.task_id); }
+    else toast(d.detail, true);
+  } catch (e) { toast('运行失败: ' + e.message, true); }
+}
+
+async function stopTask(tid) {
+  if (!confirm('确认停止任务 ' + tid + '？')) return;
+  try {
+    const r = await fetch(API + '/stop/' + tid, {method: 'POST'});
+    toast((await r.json()).message);
+    refreshTasks();
+  } catch (e) { toast('停止失败: ' + e.message, true); }
+}
+
+async function restartService() {
+  if (!confirm('确认重启服务？页面将断开连接后自动重连。')) return;
+  try { await fetch(API + '/service/restart', {method: 'POST'}); toast('正在重启...'); }
+  catch (e) { toast('重启指令已发送'); }
+}
+
+async function stopService() {
+  if (!confirm('确认停止服务？将无法通过此页面恢复。')) return;
+  try { await fetch(API + '/service/stop', {method: 'POST'}); toast('服务正在停止...'); }
+  catch (e) {}
+}
+
+// ==================== Config ====================
+async function loadConfig() {
+  try {
+    const r = await fetch(API + '/config');
+    const d = await r.json();
+    document.getElementById('cfgLogDir').value = d.log_dir;
+    document.getElementById('cfgRetention').value = d.log_retention_days;
+  } catch {}
+}
+
+async function saveLogDir() {
+  const v = document.getElementById('cfgLogDir').value.trim();
+  if (!v) { toast('请输入日志目录', true); return; }
+  try {
+    const r = await fetch(API + '/config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({log_dir: v})});
+    toast((await r.json()).message);
+    loadConfig();
+  } catch (e) { toast('保存失败: ' + e.message, true); }
+}
+
+async function saveRetention() {
+  const v = parseInt(document.getElementById('cfgRetention').value);
+  if (isNaN(v) || v < 0) { toast('请输入有效天数', true); return; }
+  try {
+    const r = await fetch(API + '/config', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({log_retention_days: v})});
+    toast((await r.json()).message);
+  } catch (e) { toast('保存失败: ' + e.message, true); }
+}
+
+async function triggerCleanup() {
+  try {
+    const r = await fetch(API + '/config/cleanup-now', {method: 'POST'});
+    toast((await r.json()).message);
+  } catch (e) { toast('清理失败: ' + e.message, true); }
+}
+
+// ==================== Auto-start ====================
+async function checkAutoStart() {
+  try {
+    const r = await fetch(API + '/service/autostart');
+    const d = await r.json();
+    document.getElementById('autoStartToggle').checked = d.enabled;
+    document.getElementById('autoStartLabel').textContent = d.enabled ? '已开启' : '已关闭';
+  } catch { document.getElementById('autoStartLabel').textContent = '检查失败'; }
+}
+
+async function toggleAutoStart() {
+  const enable = document.getElementById('autoStartToggle').checked;
+  try {
+    const r = await fetch(API + '/service/autostart?enable=' + enable, {method: 'POST'});
+    const d = await r.json();
+    toast(d.message);
+    document.getElementById('autoStartLabel').textContent = enable ? '已开启' : '已关闭';
+  } catch (e) { toast('设置失败: ' + e.message, true); checkAutoStart(); }
+}
+
+async function loadServiceInfo() {
+  try {
+    const r = await fetch(API + '/service/info');
+    const d = await r.json();
+    document.getElementById('servicePid').textContent = d.pid;
+  } catch {}
+}
+
+// ==================== Utilities ====================
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function toast(msg, isErr) {
+  const d = document.createElement('div');
+  d.className = 'toast ' + (isErr ? 'toast-err' : 'toast-ok');
+  d.textContent = msg;
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 3000);
+}
+
+// ==================== Audit Log (auto-scroll) ====================
+let wsAudit = null, auditEntries = [];
+
+function connectAuditWS() {
+  const p = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  wsAudit = new WebSocket(p + '//' + location.host + '/ws/audit');
+  wsAudit.onopen = () => {};
+  wsAudit.onmessage = (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.type === 'audit') {
+        auditEntries.push(m.data);
+        renderAuditRow(m.data);
+        autoScrollAudit();
+      }
+    } catch {}
+  };
+  wsAudit.onclose = () => { setTimeout(connectAuditWS, 3000); };
+  wsAudit.onerror = () => {};
+}
+
+function autoScrollAudit() {
+  const area = document.getElementById('auditScrollArea');
+  const isNearTop = area.scrollTop < 100;
+  if (isNearTop || auditEntries.length <= 20) {
+    requestAnimationFrame(() => { area.scrollTop = 0; });
+  }
+}
+
+async function loadAudit() {
+  try {
+    const r = await fetch(API + '/audit?limit=500');
+    const d = await r.json();
+    auditEntries = d.log || [];
+    renderAuditTable();
+    setTimeout(autoScrollAudit, 50);
+  } catch (e) { console.error('loadAudit', e); }
+}
+
+function renderAuditTable() {
+  const body = document.getElementById('auditBody');
+  // Reverse: newest entries at top
+  body.innerHTML = [...auditEntries].reverse().map(a => auditRow(a)).join('');
+  document.getElementById('auditCount').textContent = auditEntries.length + ' 条';
+  document.getElementById('noAudit').style.display = auditEntries.length ? 'none' : 'block';
+}
+
+function renderAuditRow(entry) {
+  const body = document.getElementById('auditBody');
+  body.insertAdjacentHTML('afterbegin', auditRow(entry));
+  while (body.children.length > 500) body.removeChild(body.lastChild);
+  document.getElementById('auditCount').textContent = auditEntries.length + ' 条';
+  document.getElementById('noAudit').style.display = 'none';
+}
+
+function auditRow(a) {
+  const colors = {
+    '运行脚本': '#58a6ff', '停止任务': '#f85149', '执行PS命令': '#d29922',
+    '上传文件': '#3fb950', '下载文件': '#8b949e', '修改配置': '#bc8cff', '日志清理': '#3fb950'
+  };
+  const c = colors[a.action] || '#e6e8eb';
+  return '<tr><td style="white-space:nowrap">' + (a.time || '').slice(5, 19) + '</td><td><span style="color:' + c + ';font-weight:600">' + esc(a.action) + '</span></td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis" title="' + esc(a.detail) + '">' + esc(a.detail) + '</td><td style="color:#58a6ff;font-size:12px">' + esc(a.client_id || a.client || '') + '</td><td style="color:#58a6ff;font-size:12px">' + esc(a.ip || '') + '</td><td style="color:#8b949e">' + (a.source || '') + '</td></tr>';
+}
+
+// ==================== Directory Picker ====================
+let dirPickerCurrent = 'D:\\';
+
+function openDirPicker() {
+  dirPickerCurrent = document.getElementById('cfgLogDir').value || 'D:\\';
+  document.getElementById('dirPickerOverlay').style.display = 'flex';
+  dirPickerLoad(dirPickerCurrent);
+}
+
+function closeDirPicker() {
+  document.getElementById('dirPickerOverlay').style.display = 'none';
+}
+
+async function dirPickerLoad(path) {
+  document.getElementById('dirPickerPath').textContent = path;
+  const list = document.getElementById('dirPickerList');
+  list.innerHTML = '<div style="padding:16px;text-align:center;color:#8b949e">加载中...</div>';
+  try {
+    const r = await fetch(API + '/list', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({path:path, pattern:'*'})});
+    const d = await r.json();
+    dirPickerCurrent = path;
+    const dirs = (d.files || []).filter(f => f.is_dir).sort((a,b) => a.name.localeCompare(b.name));
+    if (dirs.length === 0) {
+      list.innerHTML = '<div style="padding:16px;text-align:center;color:#8b949e">无子文件夹</div>';
+    } else {
+      list.innerHTML = dirs.map(f => '<div class="dir-picker-item" ondblclick="dirPickerLoad(\'' + f.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">' +
+        '<span style="color:#58a6ff">&#128193;</span> ' + esc(f.name) + '</div>').join('');
+    }
+  } catch (e) {
+    list.innerHTML = '<div style="padding:16px;text-align:center;color:#f85149">加载失败: ' + esc(e.message) + '</div>';
+  }
+}
+
+function dirPickerUp() {
+  const parts = dirPickerCurrent.replace(/[\\/]+$/, '').split(/[\\/]/);
+  if (parts.length > 1) {
+    parts.pop();
+    dirPickerLoad(parts.join('\\') || 'C:\\');
+  }
+}
+
+function dirPickerSelect() {
+  document.getElementById('cfgLogDir').value = dirPickerCurrent;
+  closeDirPicker();
+}
+
+async function dirPickerNewFolder() {
+  const name = prompt('新文件夹名称:');
+  if (!name) return;
+  const newPath = dirPickerCurrent + '\\' + name;
+  try {
+    await fetch(API + '/config', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({log_dir:newPath})});
+    document.getElementById('cfgLogDir').value = newPath;
+    toast('已创建并选择: ' + newPath);
+    closeDirPicker();
+  } catch (e) { toast('创建失败: ' + e.message, true); }
+}
+
+// ==================== Init ====================
+connectWS();
+connectAuditWS();
+refreshTasks();
+loadAudit();
+checkAutoStart();
+loadServiceInfo();
+loadConfig();
+setInterval(refreshTasks, 10000);
+setInterval(loadAudit, 10000);
+</script>
+</body>
+</html>
+

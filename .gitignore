@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Runtime data
+.wre-data/
+logs/
+uploads/
+temp/
+*.log
+audit.jsonl
+
+# Local/editor state
+.claude/settings.local.json
+.vscode/
+.idea/
+
+# Build and packaging
+dist/
+build/
+*.egg-info/
+
+# Codex workspace scratch
+work/
