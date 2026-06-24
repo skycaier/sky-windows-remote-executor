@@ -1,5 +1,7 @@
 # Sky Windows Remote Executor
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 Sky Windows Remote Executor is a Windows-hosted FastAPI and MCP remote
 execution service for agentic workflows.
 
